@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TechSupport Pro • Chat</title>
+  <style>
+    /* --- CSS RESET (lightweight) --- */
+    *, *::before, *::after { box-sizing: border-box; }
+    * { margin: 0; }
+    html, body { height: 100%; }
+    body { line-height: 1.5; -webkit-font-smoothing: antialiased; }
+    img, picture, video, canvas, svg { display: block; max-width: 100%; }
+    input, button, textarea, select { font: inherit; }
+    p, h1, h2, h3, h4, h5, h6 { overflow-wrap: anywhere; }
+
+    /* --- THEME & TOKENS --- */
+    :root {
+      --bg: #090D14;
+      --bg-soft: #0D131C;
+      --surface: rgba(255,255,255,0.06);
+      --surface-2: rgba(255,255,255,0.08);
+      --border: rgba(255,255,255,0.12);
+      --text: #E6E9EF;
+      --muted: #9AA6B2;
+      --accent: #7C4DFF;  /* purple */
+      --accent-2: #00E5FF; /* cyan */
+      --success: #00C853;
+      --danger: #FF5252;
+      --shadow: 0 10px 35px rgba(0,0,0,.45);
+      --radius-xl: 20px;
+      --radius: 14px;
+    }
+    .light {
+      --bg: #F6F7FB;
+      --bg-soft: #FFFFFF;
+      --surface: rgba(10,10,20,0.04);
+      --surface-2: rgba(10,10,20,0.06);
+      --border: rgba(10,10,20,0.1);
+      --text: #1C2430;
+      --muted: #4B5B6B;
+      --shadow: 0 8px 30px rgba(25,25,60,.08);
+    }
+
+    /* --- BACKGROUND --- */
+    body {
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      color: var(--text);
+      background: radial-gradient(1200px 800px at 10% 10%, #0D1B2A 10%, transparent 60%),
+                  radial-gradient(900px 700px at 90% 20%, #1A1033 10%, transparent 60%),
+                  linear-gradient(180deg, var(--bg) 0%, #070A0F 100%);
+      min-height: 100vh;
+    }
+    .backglow::before {
+      content: ""; position: fixed; inset: -20vmax;
+      background: radial-gradient(60vmax 60vmax at 80% -10%, rgba(124,77,255,.12), transparent 60%),
+                  radial-gradient(50vmax 50vmax at 0% 110%, rgba(0,229,255,.12), transparent 60%);
+      filter: blur(40px); z-index: 0; pointer-events: none;
+    }
+
+    /* --- LAYOUT --- */
+    .wrap { position: relative; z-index: 1; display: grid; place-items: center; min-height: 100vh; padding: 28px; }
+    .card {
+      width: min(1020px, 96vw);
+      min-height: 72vh;
+      background: linear-gradient(180deg, var(--surface-2), var(--surface));
+      border-radius: var(--radius-xl);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      position: relative;
+    }
+    .card::after { /* subtle gradient border on hover */
+      content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+      background: linear-gradient(135deg, rgba(124,77,255,.5), rgba(0,229,255,.45));
+      opacity: 0; transition: opacity .35s ease;
+      mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      mask-composite: exclude; -webkit-mask-composite: xor;
+      padding: 1px;
+    }
+    .card:hover::after { opacity: .28; }
+
+    /* --- HEADER --- */
+    .head { display: flex; align-items: center; gap: 14px; padding: 18px 22px; border-bottom: 1px solid var(--border); }
+    .logo {
+      width: 44px; height: 44px; display: grid; place-items: center;
+      border-radius: 12px; background: linear-gradient(135deg, rgba(124,77,255,.25), rgba(0,229,255,.25));
+      border: 1px solid var(--border); backdrop-filter: blur(6px);
+      transition: transform .2s ease;
+    }
+    .logo:hover { transform: translateY(-2px) rotate(-2deg); }
+    .title { font-weight: 700; letter-spacing: .3px; font-size: 1.05rem; }
+    .subtle { color: var(--muted); font-size: .9rem; }
+
+    .spacer { flex: 1; }
+    .actions { display: flex; align-items: center; gap: 8px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 12px;
+      border: 1px solid var(--border); background: var(--surface);
+      cursor: pointer; transition: transform .15s ease, box-shadow .2s ease, background .2s ease;
+    }
+    .btn:hover { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(0,0,0,.18); }
+    .btn:active { transform: translateY(0); }
+    .btn.primary { background: linear-gradient(135deg, rgba(124,77,255,.35), rgba(0,229,255,.35)); }
+    .btn .dot { width: 8px; height: 8px; background: var(--accent); border-radius: 50%; box-shadow: 0 0 0 3px rgba(124,77,255,.2); }
+
+    /* --- MESSAGES --- */
+    .messages { height: 58vh; overflow: auto; padding: 20px; display: grid; gap: 14px; scroll-behavior: smooth; }
+    .msgs-inner { display: grid; gap: 12px; }
+
+    .row { display: grid; grid-template-columns: 44px 1fr; gap: 12px; align-items: flex-start; }
+    .row.user { grid-template-columns: 1fr 44px; }
+
+    .avatar { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: .9rem; color: #fff;
+      background: linear-gradient(135deg, #7C4DFF, #00E5FF); border: 1px solid var(--border); box-shadow: inset 0 0 0 2px rgba(255,255,255,.18);
+    }
+    .avatar.bot { background: linear-gradient(135deg, #00E5FF, #7C4DFF); }
+
+    .msg {
+      position: relative; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--border);
+      background: rgba(255,255,255,.04); box-shadow: 0 3px 16px rgba(0,0,0,.18);
+      transition: transform .16s ease, box-shadow .2s ease, background .2s ease;
+    }
+    .msg:hover { transform: translateY(-1px); box-shadow: 0 8px 28px rgba(0,0,0,.24); }
+    .msg.user { background: linear-gradient(180deg, rgba(124,77,255,.18), rgba(124,77,255,.08)); }
+    .msg.bot { background: linear-gradient(180deg, rgba(0,229,255,.18), rgba(0,229,255,.08)); }
+
+    .msg header { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+    .msg header .who { font-weight: 700; letter-spacing: .2px; }
+    .msg header .when { color: var(--muted); font-size: .8rem; }
+
+    .msg .content p + p { margin-top: .6rem; }
+    .msg .content code { background: rgba(0,0,0,.25); border: 1px solid var(--border); padding: 2px 6px; border-radius: 8px; }
+    .msg .content pre { position: relative; background: #0B1220; padding: 14px 16px; border-radius: 14px; border: 1px solid #1c2942; overflow: auto; }
+    .msg .content pre code { background: transparent; border: 0; padding: 0; }
+    .copy { position: absolute; top: 8px; right: 8px; font-size: .8rem; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface);
+      cursor: pointer; opacity: .85; transition: opacity .2s ease, transform .1s ease; }
+    .copy:hover { opacity: 1; transform: translateY(-1px); }
+
+    /* --- TYPING INDICATOR --- */
+    .typing { display: inline-flex; gap: 6px; align-items: center; }
+    .dot-anim { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); animation: bounce 1.2s infinite; }
+    .dot-anim:nth-child(2) { animation-delay: .15s; }
+    .dot-anim:nth-child(3) { animation-delay: .3s; }
+    @keyframes bounce { 0%, 80%, 100% { transform: translateY(0); opacity:.6 } 40% { transform: translateY(-5px); opacity:1 } }
+
+    /* --- QUICK CHIPS --- */
+    .chips { display: flex; gap: 8px; padding: 10px 18px; flex-wrap: wrap; }
+    .chip { padding: 8px 10px; border: 1px solid var(--border); background: var(--surface); border-radius: 999px; font-size: .9rem; color: var(--muted);
+      cursor: pointer; transition: transform .15s ease, color .2s ease, background .2s ease; }
+    .chip:hover { transform: translateY(-2px); color: var(--text); background: linear-gradient(135deg, rgba(124,77,255,.25), rgba(0,229,255,.25)); }
+
+    /* --- COMPOSER --- */
+    .composer { display: grid; grid-template-columns: 1fr auto; gap: 10px; padding: 16px; border-top: 1px solid var(--border); background: var(--bg-soft); }
+    textarea {
+      resize: none; min-height: 52px; max-height: 180px; padding: 12px 14px; border-radius: 14px; outline: none; color: var(--text);
+      background: var(--surface); border: 1px solid var(--border); box-shadow: inset 0 0 0 1px transparent; transition: box-shadow .2s ease, background .2s ease;
+    }
+    textarea:hover { box-shadow: inset 0 0 0 1px rgba(124,77,255,.35); }
+    textarea:focus { box-shadow: inset 0 0 0 2px rgba(0,229,255,.55); background: rgba(255,255,255,.06); }
+
+    .send { display: inline-flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 14px; border: 1px solid var(--border); cursor: pointer;
+      background: linear-gradient(135deg, rgba(124,77,255,.4), rgba(0,229,255,.4));
+      transition: transform .15s ease, box-shadow .2s ease, filter .2s ease; }
+    .send:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(0,0,0,.22); filter: saturate(1.1); }
+    .send:active { transform: translateY(0); }
+
+    .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(20px); background: var(--surface-2); border: 1px solid var(--border);
+      padding: 10px 14px; border-radius: 12px; opacity: 0; transition: opacity .25s ease, transform .25s ease; z-index: 10; }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 720px){ .messages { height: 56vh; } .head { padding: 14px 16px; } }
+  </style>
+</head>
+<body class="backglow">
+  <div class="wrap">
+    <div class="card" id="card">
+      <header class="head">
+        <div class="logo" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M5 12a7 7 0 1 1 7 7" stroke="currentColor" stroke-width="1.6" opacity=".9"/>
+            <path d="M5 12h7v7" stroke="currentColor" stroke-width="1.6" opacity=".9"/>
+          </svg>
+        </div>
+        <div>
+          <div class="title">TechSupport Pro</div>
+          <div class="subtle">AI technical support assistant</div>
+        </div>
+        <div class="spacer"></div>
+        <div class="actions">
+          <button class="btn" id="themeBtn" title="Toggle theme" aria-label="Toggle theme">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z" stroke="currentColor" stroke-width="1.6"/>
+            </svg>
+            Theme
+          </button>
+          <button class="btn" id="clearBtn" title="Clear chat" aria-label="Clear chat">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M3 6h18M6 6l1.5 13h9L18 6M9 6l.5-2h5L15 6" stroke="currentColor" stroke-width="1.6"/>
+            </svg>
+            Clear
+          </button>
+          <button class="btn primary" id="healthBtn" title="Connection status" aria-live="polite">
+            <span class="dot" id="healthDot"></span>
+            <span id="healthText">Checking…</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="messages" id="messages" aria-live="polite" aria-label="Chat history">
+        <div class="msgs-inner" id="msgsInner"></div>
+      </div>
+
+      <div class="chips" id="chips">
+        <div class="chip" data-q="categories">Show support categories</div>
+        <div class="chip" data-q="examples">Show example questions</div>
+        <div class="chip" data-q="Wi‑Fi keeps disconnecting on Windows 11">Wi‑Fi disconnects (Win11)</div>
+        <div class="chip" data-q="How do I change my time zone on Windows?">Change time zone</div>
+        <div class="chip" data-q="My laptop is very slow and freezes often">PC is slow</div>
+      </div>
+
+      <form class="composer" id="composer" autocomplete="off">
+        <textarea id="input" placeholder="Describe your issue… (Shift+Enter for newline)" rows="1"></textarea>
+        <button class="send" id="sendBtn" type="submit">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M4 12L20 4l-5 8 5 8-16-8Z" stroke="currentColor" stroke-width="1.6"/>
+          </svg>
+          Send
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    // === CONFIG ===
+    // Set your backend endpoint here. If unreachable, UI falls back to mock replies.
+    const BACKEND_URL = "/api/chat"; // e.g., "http://127.0.0.1:8080/api/chat"
+    const HEALTH_URL = "/api/health"; // optional health endpoint
+
+    // === STATE ===
+    const els = {
+      msgs: document.getElementById('messages'),
+      inner: document.getElementById('msgsInner'),
+      input: document.getElementById('input'),
+      composer: document.getElementById('composer'),
+      themeBtn: document.getElementById('themeBtn'),
+      clearBtn: document.getElementById('clearBtn'),
+      healthBtn: document.getElementById('healthBtn'),
+      healthDot: document.getElementById('healthDot'),
+      healthText: document.getElementById('healthText'),
+      chips: document.getElementById('chips'),
+      toast: document.getElementById('toast')
+    };
+
+    let typingRow = null;
+
+    // === UTIL ===
+    const now = () => new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+    const esc = (s) => s.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[m]));
+
+    function mdToHtml(text){
+      // very tiny markdown-ish rendering for demos
+      let t = esc(text);
+      // code blocks ```
+      t = t.replace(/```([\s\S]*?)```/g, (m, code) => `<pre><code>${code.replace(/\n/g,'<br>')}</code><button class=\"copy\">Copy</button></pre>`);
+      // inline code
+      t = t.replace(/`([^`]{1,80})`/g, '<code>$1</code>');
+      // bold/italic
+      t = t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      t = t.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+      // links (http...)
+      t = t.replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+      // lists
+      t = t.replace(/(^|\n)[\-*]\s+(.+)(?=\n|$)/g, '$1• $2');
+      // newlines
+      t = t.replace(/\n/g, '<br>');
+      return t;
+    }
+
+    function toast(msg){
+      els.toast.textContent = msg; els.toast.classList.add('show');
+      setTimeout(() => els.toast.classList.remove('show'), 1600);
+    }
+
+    function rowTemplate(role, html){
+      const row = document.createElement('div');
+      row.className = `row ${role === 'user' ? 'user' : 'bot'}`;
+      const avatar = document.createElement('div');
+      avatar.className = `avatar ${role === 'user' ? 'user' : 'bot'}`;
+      avatar.textContent = role === 'user' ? 'U' : 'T';
+      const bubble = document.createElement('div');
+      bubble.className = `msg ${role}`;
+      bubble.innerHTML = `
+        <header>
+          <span class="who">${role === 'user' ? 'You' : 'TechSupport Pro'}</span>
+          <span class="when">${now()}</span>
+        </header>
+        <div class="content">${html}</div>
+      `;
+
+      if(role === 'user'){
+        row.append(bubble, avatar);
+      } else {
+        row.append(avatar, bubble);
+      }
+      return {row, bubble};
+    }
+
+    function addMessage(role, text){
+      const html = mdToHtml(text);
+      const {row} = rowTemplate(role, html);
+      els.inner.appendChild(row);
+      els.msgs.scrollTop = els.msgs.scrollHeight;
+      attachCopyHandlers(row);
+      persist();
+    }
+
+    function showTyping(){
+      if(typingRow) return;
+      const {row, bubble} = rowTemplate('bot', '<div class="typing"><span class="dot-anim"></span><span class="dot-anim"></span><span class="dot-anim"></span></div>');
+      typingRow = row;
+      els.inner.appendChild(row);
+      els.msgs.scrollTop = els.msgs.scrollHeight;
+    }
+    function hideTyping(){ if(typingRow){ typingRow.remove(); typingRow = null; } }
+
+    function attachCopyHandlers(scope){
+      scope.querySelectorAll('.copy').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const code = btn.previousElementSibling?.innerText || '';
+          navigator.clipboard.writeText(code).then(()=>toast('Code copied')); 
+        });
+      });
+    }
+
+    // === NETWORK ===
+    async function postJSON(url, data){
+      const ctrl = new AbortController();
+      const to = setTimeout(() => ctrl.abort(), 12000);
+      try {
+        const res = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(data), signal: ctrl.signal});
+        clearTimeout(to);
+        if(!res.ok) throw new Error('HTTP '+res.status);
+        return await res.json();
+      } catch (err){ clearTimeout(to); throw err; }
+    }
+
+    async function checkHealth(){
+      try {
+        const res = await fetch(HEALTH_URL, {method:'GET'});
+        if(res.ok){
+          els.healthDot.style.background = 'var(--success)';
+          els.healthText.textContent = 'Online';
+          return true;
+        }
+      } catch(e){}
+      els.healthDot.style.background = 'var(--danger)';
+      els.healthText.textContent = 'Offline (mock)';
+      return false;
+    }
+
+    async function sendToBackend(prompt){
+      // Expected response shape: { reply: "text with markdown", meta?: {...} }
+      const payload = { message: prompt };
+      return postJSON(BACKEND_URL, payload);
+    }
+
+    // === MOCK FALLBACK ===
+    function mockReply(user){
+      const canned = `Thanks for the details!\n\n**Detected issue:** Network connectivity\n\n1. Press *Win + R*, type \`cmd\` and hit Enter.\n2. Run: \`ipconfig /flushdns\`.\n3. Then: \`netsh winsock reset\`.\n4. Restart your PC and try connecting again.\n\n*Note:* If you’re on VPN, disconnect temporarily to test.`;
+      return { reply: canned };
+    }
+
+    // === PERSISTENCE ===
+    function persist(){
+      const dump = Array.from(els.inner.children).map(row => ({
+        role: row.classList.contains('user') ? 'user' : 'bot',
+        html: row.querySelector('.content')?.innerHTML || ''
+      }));
+      localStorage.setItem('tsp_history', JSON.stringify(dump));
+    }
+    function restore(){
+      const raw = localStorage.getItem('tsp_history');
+      if(!raw) return addMessage('bot', 'Hi! I\'m **TechSupport Pro**. Describe your issue and I\'ll walk you through fixes step-by-step.');
+      try {
+        const arr = JSON.parse(raw);
+        arr.forEach(m => {
+          const {row} = rowTemplate(m.role, m.html);
+          els.inner.appendChild(row);
+          attachCopyHandlers(row);
+        });
+        els.msgs.scrollTop = els.msgs.scrollHeight;
+      } catch(e){ localStorage.removeItem('tsp_history'); }
+    }
+
+    // === THEME ===
+    function setTheme(mode){
+      if(mode === 'light') document.body.classList.add('light');
+      else document.body.classList.remove('light');
+      localStorage.setItem('tsp_theme', mode);
+    }
+    function toggleTheme(){
+      const cur = localStorage.getItem('tsp_theme') || 'dark';
+      setTheme(cur === 'dark' ? 'light' : 'dark');
+    }
+
+    // === EVENTS ===
+    els.themeBtn.addEventListener('click', toggleTheme);
+    els.clearBtn.addEventListener('click', () => {
+      if(confirm('Clear chat?')){ els.inner.innerHTML = ''; localStorage.removeItem('tsp_history'); restore(); }
+    });
+
+    els.chips.addEventListener('click', (e) => {
+      const chip = e.target.closest('.chip'); if(!chip) return;
+      els.input.value = chip.dataset.q || '';
+      els.input.focus();
+    });
+
+    els.composer.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = els.input.value.trim();
+      if(!text) return;
+      addMessage('user', text);
+      els.input.value = '';
+      showTyping();
+
+      const online = await checkHealth();
+      try {
+        const data = online ? await sendToBackend(text) : mockReply(text);
+        hideTyping();
+        addMessage('bot', (data.reply || 'Sorry, I could not generate a reply.'));
+      } catch (err){
+        hideTyping();
+        addMessage('bot', 'I couldn\'t reach the server. Showing a suggested fix instead.');
+        const mock = mockReply(text); addMessage('bot', mock.reply);
+      }
+    });
+
+    els.input.addEventListener('keydown', (e) => {
+      if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); els.sendBtn?.click(); }
+    });
+
+    // Restore theme + chat, then health check
+    (function init(){
+      setTheme(localStorage.getItem('tsp_theme') || 'dark');
+      restore();
+      checkHealth();
+    })();
+  </script>
+</body>
+</html>
